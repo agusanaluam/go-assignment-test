@@ -23,6 +23,22 @@ services:
     networks:
       - product-api-network
 
+  redis:
+    image: redis:7-alpine
+    container_name: product-api-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - product-api-network
+
   api:
     build:
       context: .
@@ -37,15 +53,21 @@ services:
       - DB_USER=${DB_USER:-appuser}
       - DB_PASSWORD=${DB_PASSWORD:-password}
       - DB_NAME=${DB_NAME:-product_api}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CACHE_TTL=${CACHE_TTL:-300}
       - PORT=8080
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       - product-api-network
 
 volumes:
   mysql_data:
+  redis_data:
 
 networks:
   product-api-network:

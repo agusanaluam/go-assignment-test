@@ -20,10 +20,12 @@ func SetupApi(app *config.Application) *gin.Engine {
 	// Initialize services
 	categoryService := services.NewCategoryService(categoryRepo)
 	productService := services.NewProductService(productRepo, categoryRepo)
+	reportService := services.NewReportService(productRepo)
 
 	// Initialize handlers
 	categoryHandler := handlers.NewCategoryHandler(categoryService)
 	productHandler := handlers.NewProductHandler(productService)
+	reportHandler := handlers.NewReportHandler(reportService)
 
 	// Category routes
 	router.POST("/categories", categoryHandler.Create)
@@ -36,6 +38,11 @@ func SetupApi(app *config.Application) *gin.Engine {
 	router.GET("/products/:id", productHandler.GetByID)
 	router.PUT("/products/:id", productHandler.Update)
 	router.DELETE("/products/:id", productHandler.Delete)
+
+	// Report routes (for dashboard)
+	router.GET("/reports/dashboard", reportHandler.GetDashboardReport)
+	router.DELETE("/reports/dashboard/cache", reportHandler.InvalidateDashboardCache)
+	router.GET("/reports/cache-status", reportHandler.GetCacheStatus)
 
 	return router
 }

@@ -5,7 +5,6 @@ import (
 	"math"
 
 	"go-assignment-test/internal/models"
-	"go-assignment-test/internal/repository"
 )
 
 var (
@@ -15,12 +14,12 @@ var (
 
 // ProductService handles business logic for products
 type ProductService struct {
-	productRepo  *repository.ProductRepository
-	categoryRepo *repository.CategoryRepository
+	productRepo  ProductRepository
+	categoryRepo CategoryRepository
 }
 
 // NewProductService creates a new ProductService
-func NewProductService(productRepo *repository.ProductRepository, categoryRepo *repository.CategoryRepository) *ProductService {
+func NewProductService(productRepo ProductRepository, categoryRepo CategoryRepository) *ProductService {
 	return &ProductService{
 		productRepo:  productRepo,
 		categoryRepo: categoryRepo,

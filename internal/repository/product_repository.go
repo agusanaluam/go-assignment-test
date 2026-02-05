@@ -159,3 +159,95 @@ func (r *ProductRepository) Exists(id uint) bool {
 	r.db.Model(&models.Product{}).Where("id = ?", id).Count(&count)
 	return count > 0
 }
+
+// GetReportSummary returns aggregate statistics for the dashboard
+func (r *ProductRepository) GetReportSummary() (*models.ReportSummary, error) {
+	var summary models.ReportSummary
+
+	// Get aggregate statistics in a single query
+	// Using is_active = 1 for SQLite/MySQL compatibility
+	err := r.db.Model(&models.Product{}).Select(
+		"COUNT(*) as total_products",
+		"SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_products",
+		"SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) as inactive_products",
+		"COALESCE(SUM(stock_quantity), 0) as total_stock",
+		"COALESCE(AVG(price), 0) as average_price",
+		"COALESCE(MIN(price), 0) as min_price",
+		"COALESCE(MAX(price), 0) as max_price",
+		"COALESCE(SUM(price * stock_quantity), 0) as total_inventory_value",
+	).Scan(&summary).Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	// Get total categories count
+	r.db.Model(&models.Category{}).Count(&summary.TotalCategories)
+
+	return &summary, nil
+}
+
+// GetCategoryStats returns statistics grouped by category
+func (r *ProductRepository) GetCategoryStats() ([]models.CategoryStats, error) {
+	var stats []models.CategoryStats
+
+	err := r.db.Table("products").
+		Select(
+			"products.category_id",
+			"categories.name as category_name",
+			"COUNT(*) as product_count",
+			"COALESCE(SUM(products.stock_quantity), 0) as total_stock",
+			"COALESCE(AVG(products.price), 0) as average_price",
+			"COALESCE(SUM(products.price * products.stock_quantity), 0) as total_value",
+		).
+		Joins("LEFT JOIN categories ON products.category_id = categories.id").
+		Group("products.category_id, categories.name").
+		Order("product_count DESC").
+		Scan(&stats).Error
+
+	return stats, err
+}
+
+// GetTopProducts returns top products by stock value
+func (r *ProductRepository) GetTopProducts(limit int) ([]models.ProductSummary, error) {
+	var products []models.ProductSummary
+
+	err := r.db.Table("products").
+		Select(
+			"products.id",
+			"products.name",
+			"categories.name as category_name",
+			"products.price",
+			"products.stock_quantity",
+			"products.is_active",
+		).
+		Joins("LEFT JOIN categories ON products.category_id = categories.id").
+		Where("products.is_active = ?", true).
+		Order("(products.price * products.stock_quantity) DESC").
+		Limit(limit).
+		Scan(&products).Error
+
+	return products, err
+}
+
+// GetLowStockProducts returns products with low stock
+func (r *ProductRepository) GetLowStockProducts(threshold, limit int) ([]models.ProductSummary, error) {
+	var products []models.ProductSummary
+
+	err := r.db.Table("products").
+		Select(
+			"products.id",
+			"products.name",
+			"categories.name as category_name",
+			"products.price",
+			"products.stock_quantity",
+			"products.is_active",
+		).
+		Joins("LEFT JOIN categories ON products.category_id = categories.id").
+		Where("products.is_active = ? AND products.stock_quantity <= ?", true, threshold).
+		Order("products.stock_quantity ASC").
+		Limit(limit).
+		Scan(&products).Error
+
+	return products, err
+}

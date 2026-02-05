@@ -85,7 +85,13 @@ func (h *ProductHandler) Update(c *gin.Context) {
 		return
 	}
 
-	product, err := h.productService.Update(uint(id), &models.UpdateProductRequest{})
+	var req models.UpdateProductRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.ValidationErrorResponse(c, err)
+		return
+	}
+
+	product, err := h.productService.Update(uint(id), &req)
 	if err != nil {
 		utils.ErrorResponse(c, http.StatusInternalServerError, "Failed to update product")
 		return
